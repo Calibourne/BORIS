@@ -35,6 +35,7 @@ import gui_utilities
 from PySide6.QtWidgets import (
     QLabel,
     QDockWidget,
+    QPushButton,
     QWidget,
     QHBoxLayout,
     QVBoxLayout,
@@ -163,7 +164,30 @@ class DW_player(QDockWidget):
         self.stack.addWidget(self.stack1)
         self.stack.addWidget(self.stack2)
 
-        self.setWidget(self.stack)
+        if id_ == 0:
+            self.btn_load_csv = QPushButton("Load relevant frames CSV…")
+            self.btn_next_frame = QPushButton("Next relevant frame")
+            self.btn_next_frame.setEnabled(False)
+            self.btn_load_csv.setFocusPolicy(Qt.NoFocus)
+            self.btn_next_frame.setFocusPolicy(Qt.NoFocus)
+            self.btn_load_csv.clicked.connect(parent.load_skip_csv)
+            self.btn_next_frame.clicked.connect(parent.jump_to_next_relevant_frame)
+
+            btn_strip = QWidget()
+            btn_layout = QHBoxLayout(btn_strip)
+            btn_layout.setContentsMargins(4, 2, 4, 2)
+            btn_layout.addWidget(self.btn_load_csv)
+            btn_layout.addWidget(self.btn_next_frame)
+
+            container = QWidget()
+            outer = QVBoxLayout(container)
+            outer.setContentsMargins(0, 0, 0, 0)
+            outer.setSpacing(0)
+            outer.addWidget(self.stack)
+            outer.addWidget(btn_strip)
+            self.setWidget(container)
+        else:
+            self.setWidget(self.stack)
 
         self.stack.setCurrentIndex(0)
 

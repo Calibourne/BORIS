@@ -226,14 +226,6 @@ def connections(self):
 
     self.action_cooccurence.triggered.connect(lambda: cooccurence.get_cooccurence(self))
 
-    # Load relevant frames CSV — menu item added dynamically
-    self.actionLoadSkipCsv = QAction("Load relevant frames CSV…", self)
-    self.actionLoadSkipCsv.triggered.connect(self.load_skip_csv)
-    self.menuAnalyze.insertAction(self.menuAnalyze.actions()[0], self.actionLoadSkipCsv)
-
-    # toolbar button wired after setup_skip_csv_controls() creates it
-    self.actionNextRelevantFrame.triggered.connect(self.jump_to_next_relevant_frame)
-
     # menu Help
     self.actionUser_guide.triggered.connect(self.actionUser_guide_triggered)
     self.actionAbout.triggered.connect(lambda: about.actionAbout_activated(self))

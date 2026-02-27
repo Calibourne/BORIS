@@ -434,7 +434,6 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.skip_csv_frames: list[int] = []  # relevant frame numbers from loaded CSV
         self.skip_csv_fps: float = 0.0
 
-        self.setup_skip_csv_controls()
         connections.connections(self)
         self.config_param = dict(cfg.INIT_PARAM)
         config_file.read(self)
@@ -4277,14 +4276,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         else:
             return cfg.NA
 
-    def setup_skip_csv_controls(self) -> None:
-        """Create the 'Next relevant frame' toolbar action programmatically."""
-        self.actionNextRelevantFrame = QAction("Next relevant frame", self)
-        self.actionNextRelevantFrame.setToolTip("Jump to next frame marked as relevant in loaded CSV")
-        self.actionNextRelevantFrame.setIcon(QIcon(f":/next_{gui_utilities.theme_mode()}"))
-        self.actionNextRelevantFrame.setEnabled(False)
-        self.toolBar.addSeparator()
-        self.toolBar.addAction(self.actionNextRelevantFrame)
+    def _set_skip_btn_enabled(self, enabled: bool) -> None:
+        """Enable/disable the 'Next relevant frame' button in player 0's dock widget."""
+        if self.dw_player and hasattr(self.dw_player[0], "btn_next_frame"):
+            self.dw_player[0].btn_next_frame.setEnabled(enabled)
 
     def load_skip_csv(self) -> None:
         """Open file dialog, parse CSV, cache relevant frames, enable toolbar button."""
@@ -4314,7 +4309,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         fps = self.dw_player[0].player.container_fps if self.dw_player else 0.0
         self.skip_csv_frames = sorted(rows)
         self.skip_csv_fps = fps or 25.0
-        self.actionNextRelevantFrame.setEnabled(True)
+        self._set_skip_btn_enabled(True)
         self.statusbar.showMessage(f"Loaded {len(rows)} relevant frames from {Path(path).name}", 5000)
 
     def jump_to_next_relevant_frame(self) -> None:
@@ -4335,7 +4330,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 return
 
         self.statusbar.showMessage("No more relevant frames.", 3000)
-        self.actionNextRelevantFrame.setEnabled(False)
+        self._set_skip_btn_enabled(False)
 
     def actionUser_guide_triggered(self):
         """
@@ -6052,7 +6047,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
             self.seek_mediaplayer(dec(new_time))
 
-            self.actionNextRelevantFrame.setEnabled(bool(self.skip_csv_frames))
+            self._set_skip_btn_enabled(bool(self.skip_csv_frames))
 
             self.update_visualizations()
 
@@ -6099,7 +6094,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
             self.seek_mediaplayer(int(self.pj[cfg.OBSERVATIONS][self.observationId].get(cfg.OBSERVATION_TIME_INTERVAL, [0, 0])[0]))
 
-            self.actionNextRelevantFrame.setEnabled(bool(self.skip_csv_frames))
+            self._set_skip_btn_enabled(bool(self.skip_csv_frames))
 
             self.update_visualizations()
 
