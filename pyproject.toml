@@ -30,7 +30,6 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["ruff", "pytest", "pytest-cov"]
 r = ["rpy2>=3.6.1"]
-cv = ["opencv-python"]
 
 [project.urls]
 Homepage = "http://www.boris.unito.it"
