@@ -431,6 +431,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # PySide6
         self.tv_events.setItemDelegate(events_cursor.StyledItemDelegateTriangle(self.events_current_row))
 
+        self.skip_csv_frames: list[int] = []  # relevant frame numbers from loaded CSV
+        self.skip_csv_fps: float = 0.0
+
+        self.setup_skip_csv_controls()
         connections.connections(self)
         self.config_param = dict(cfg.INIT_PARAM)
         config_file.read(self)
@@ -4273,6 +4277,66 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         else:
             return cfg.NA
 
+    def setup_skip_csv_controls(self) -> None:
+        """Create the 'Next relevant frame' toolbar action programmatically."""
+        self.actionNextRelevantFrame = QAction("Next relevant frame", self)
+        self.actionNextRelevantFrame.setToolTip("Jump to next frame marked as relevant in loaded CSV")
+        self.actionNextRelevantFrame.setIcon(QIcon(f":/next_{gui_utilities.theme_mode()}"))
+        self.actionNextRelevantFrame.setEnabled(False)
+        self.toolBar.addSeparator()
+        self.toolBar.addAction(self.actionNextRelevantFrame)
+
+    def load_skip_csv(self) -> None:
+        """Open file dialog, parse CSV, cache relevant frames, enable toolbar button."""
+        path, _ = QFileDialog.getOpenFileName(self, "Load relevant frames CSV", "", "CSV files (*.csv)")
+        if not path:
+            return
+        import csv
+
+        try:
+            rows = []
+            with open(path) as f:
+                reader = csv.DictReader(f)
+                if not {"frame_number", "relevant"}.issubset(reader.fieldnames or []):
+                    QMessageBox.critical(self, cfg.programName, "CSV must have columns: frame_number, relevant")
+                    return
+                for row in reader:
+                    if int(row["relevant"]) == 1:
+                        rows.append(int(row["frame_number"]))
+        except Exception as e:
+            QMessageBox.critical(self, cfg.programName, f"CSV error: {e}")
+            return
+
+        if not rows:
+            QMessageBox.warning(self, cfg.programName, "No relevant frames found in CSV.")
+            return
+
+        fps = self.dw_player[0].player.container_fps if self.dw_player else 0.0
+        self.skip_csv_frames = sorted(rows)
+        self.skip_csv_fps = fps or 25.0
+        self.actionNextRelevantFrame.setEnabled(True)
+        self.statusbar.showMessage(f"Loaded {len(rows)} relevant frames from {Path(path).name}", 5000)
+
+    def jump_to_next_relevant_frame(self) -> None:
+        """Seek to next relevant frame after current position."""
+        if not self.skip_csv_frames:
+            return
+
+        current_frame = self.get_frame_index(0)
+        if current_frame == cfg.NA:
+            self.statusbar.showMessage("Could not determine current frame.", 3000)
+            return
+
+        for frame_number in self.skip_csv_frames:
+            if frame_number > current_frame:
+                timestamp = frame_number / self.skip_csv_fps
+                self.seek_mediaplayer(dec(str(timestamp)))
+                self.statusbar.showMessage(f"Jumped to frame {frame_number} ({timestamp:.3f} s)", 3000)
+                return
+
+        self.statusbar.showMessage("No more relevant frames.", 3000)
+        self.actionNextRelevantFrame.setEnabled(False)
+
     def actionUser_guide_triggered(self):
         """
         open user guide URL if it exists otherwise open user guide URL
@@ -5988,6 +6052,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
             self.seek_mediaplayer(dec(new_time))
 
+            self.actionNextRelevantFrame.setEnabled(bool(self.skip_csv_frames))
+
             self.update_visualizations()
 
     def jumpForward_activated(self):
@@ -6032,6 +6098,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.pause_video()
 
             self.seek_mediaplayer(int(self.pj[cfg.OBSERVATIONS][self.observationId].get(cfg.OBSERVATION_TIME_INTERVAL, [0, 0])[0]))
+
+            self.actionNextRelevantFrame.setEnabled(bool(self.skip_csv_frames))
 
             self.update_visualizations()
 

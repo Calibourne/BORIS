@@ -305,12 +305,12 @@ def run_plugin(self, plugin_name):
 
     logging.debug(f"run plugin from {plugin_path}")
 
-    # select observations to analyze
-    selected_observations, parameters = self.obs_param()
-    if not selected_observations:
-        return
+    # Python plugin — load module and inspect signature before showing any dialog
+    dataframe_required = False
+    project_required = False
+    media_paths_required = False
+    current_time_required = False
 
-    # Python plugin
     if Path(plugin_path).suffix == ".py":
         # load plugin as module
         module_name = Path(plugin_path).stem
@@ -330,15 +330,26 @@ def run_plugin(self, plugin_name):
         )
 
         # check arguments required by the run function of the plugin
-        dataframe_required = False
-        project_required = False
-        # for param in inspect.signature(plugin_module.run).parameters.values():
         for name, annotation in inspect.getfullargspec(plugin_module.run).annotations.items():
             if name == "df" and annotation is pd.DataFrame:
                 dataframe_required = True
             if name == "project" and annotation is dict:
                 project_required = True
+            if name == "media_paths" and annotation is list:
+                media_paths_required = True
+            if name == "current_time" and annotation is float:
+                current_time_required = True
 
+    # select observations to analyze — only when the plugin actually needs them
+    # (R plugins always need a dataframe; Python media-only plugins skip this dialog)
+    is_r_plugin = Path(plugin_path).suffix in (".R", ".r")
+    selected_observations, parameters = [], {}
+    if dataframe_required or project_required or is_r_plugin:
+        selected_observations, parameters = self.obs_param()
+        if not selected_observations:
+            return
+
+    if Path(plugin_path).suffix == ".py":
         # create arguments for the plugin run function
         plugin_kwargs: dict = {}
 
@@ -367,6 +378,14 @@ def run_plugin(self, plugin_name):
                     del pj_copy[cfg.OBSERVATIONS][obs_id]
 
             plugin_kwargs["project"] = pj_copy
+
+        if media_paths_required:
+            obs_id = selected_observations[0] if selected_observations else self.observationId
+            obs = self.pj[cfg.OBSERVATIONS].get(obs_id, {})
+            plugin_kwargs["media_paths"] = obs.get(cfg.FILE, {}).get("1", [])
+
+        if current_time_required:
+            plugin_kwargs["current_time"] = float(self.getLaps(0))
 
         plugin_results = plugin_module.run(**plugin_kwargs)
 
@@ -454,6 +473,14 @@ def run_plugin(self, plugin_name):
             self.remove_closed_results_objects()
             self.results_objects.append(view_df.View_df(plugin_name, f"{plugin_version} ({plugin_version_date})", result))
             self.results_objects[-1].show()
+        elif isinstance(result, float):
+            from decimal import Decimal as dec
+
+            if not self.dw_player:
+                QMessageBox.warning(self, cfg.programName, "No media player is open. Please open an observation first.")
+                return
+            self.seek_mediaplayer(dec(str(result)))
+            self.statusbar.showMessage(f"Jumped to {result:.3f} s", 5000)
         else:
             # result is not str nor dataframe
             QMessageBox.critical(
