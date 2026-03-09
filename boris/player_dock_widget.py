@@ -35,6 +35,7 @@ import gui_utilities
 from PySide6.QtWidgets import (
     QLabel,
     QDockWidget,
+    QFrame,
     QPushButton,
     QWidget,
     QHBoxLayout,
@@ -117,7 +118,14 @@ class DW_player(QDockWidget):
             )
 
             self.player.screenshot_format = "png"
-        self.hlayout.addWidget(self.videoframe)
+
+        self.video_border_frame = QFrame()
+        self.video_border_frame.setObjectName("video_border_frame")
+        inner_layout = QHBoxLayout(self.video_border_frame)
+        inner_layout.setContentsMargins(0, 0, 0, 0)
+        inner_layout.setSpacing(0)
+        inner_layout.addWidget(self.videoframe)
+        self.hlayout.addWidget(self.video_border_frame)
 
         # layout volume slider and mute button
         self.vlayout = QVBoxLayout()
@@ -190,6 +198,13 @@ class DW_player(QDockWidget):
             self.setWidget(self.stack)
 
         self.stack.setCurrentIndex(0)
+
+    def set_frame_highlight(self, active: bool) -> None:
+        """Show/hide green border outline when current frame is relevant."""
+        if active:
+            self.video_border_frame.setStyleSheet("QFrame#video_border_frame { border: 4px solid #00cc44; }")
+        else:
+            self.video_border_frame.setStyleSheet("")
 
     def volume_slider_moved(self):
         """

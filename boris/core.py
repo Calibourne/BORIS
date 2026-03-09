@@ -432,6 +432,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.tv_events.setItemDelegate(events_cursor.StyledItemDelegateTriangle(self.events_current_row))
 
         self.skip_csv_frames: list[int] = []  # relevant frame numbers from loaded CSV
+        self.skip_csv_frames_set: set[int] = set()
         self.skip_csv_fps: float = 0.0
 
         connections.connections(self)
@@ -4308,6 +4309,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         fps = self.dw_player[0].player.container_fps if self.dw_player else 0.0
         self.skip_csv_frames = sorted(rows)
+        self.skip_csv_frames_set = set(rows)
         self.skip_csv_fps = fps or 25.0
         self._set_skip_btn_enabled(True)
         self.statusbar.showMessage(f"Loaded {len(rows)} relevant frames from {Path(path).name}", 5000)
@@ -4646,6 +4648,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         # get frame index
         frame_idx = self.get_frame_index()
+
+        # Update relevant-frame highlight for player 0
+        if self.skip_csv_frames_set and self.dw_player:
+            self.dw_player[0].set_frame_highlight(frame_idx in self.skip_csv_frames_set)
 
         if value is None:  # ipc mpv
             current_media_time_pos = self.dw_player[0].player.time_pos
