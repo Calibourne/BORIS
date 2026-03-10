@@ -1,0 +1,3 @@
+[submodule "boris-web/design/openpencil"]
+	path = boris-web/design/openpencil
+	url = https://github.com/ZSeven-W/openpencil
